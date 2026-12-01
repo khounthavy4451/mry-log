@@ -10,7 +10,7 @@
   header{background:#0d5c63;color:#fff;padding:12px 14px;position:sticky;top:0;z-index:5}
   header h1{margin:0;font-size:18px} header small{opacity:.85}
   nav{display:flex;background:#fff;border-bottom:1px solid #dde}
-  nav button{flex:1;padding:12px 4px;border:0;background:none;font-size:15px;color:#566}
+  nav button{flex:1;padding:12px 2px;border:0;background:none;font-size:13px;color:#566}
   nav button.on{color:#0d5c63;border-bottom:3px solid #0d5c63;font-weight:700}
   main{padding:12px} .card{background:#fff;border-radius:12px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
   label{display:block;font-size:13px;color:#566;margin:8px 0 4px}
@@ -32,9 +32,11 @@
 <body>
 <header><h1>MRY-LOG <small>(DEV)</small> <a href="#" onclick="setup();loadTabs();return false" style="color:#fff;float:right;font-size:14px">⚙</a></h1><small id="tabLabel">ຍັງບໍ່ໄດ້ເລືອກ tab</small></header>
 <nav>
-  <button id="n-pick" class="on" onclick="go('pick')">① Tab</button>
-  <button id="n-add" onclick="go('add')">② ປ້ອນ Add <span id="qCount" class="badge hide">0</span></button>
-  <button id="n-sum" onclick="go('sum')">③ ສະຫຼຸບ Summary</button>
+  <button id="n-pick" class="on" onclick="go('pick')">Tab</button>
+  <button id="n-add" onclick="go('add')">ປ້ອນ Add <span id="qCount" class="badge hide">0</span></button>
+  <button id="n-chk" onclick="go('chk')">ກວດ/ແກ້ Fix</button>
+  <button id="n-sum" onclick="go('sum')">ສະຫຼຸບ</button>
+  <button id="n-help" onclick="go('help')">❓</button>
 </nav>
 <main>
   <div id="msg"></div>
@@ -88,6 +90,61 @@
     <button class="btn s" style="margin-top:0" onclick="loadSummary()">↻ ໂຫຼດໃໝ່ Refresh</button>
     <div id="sumBox" style="margin-top:12px"></div>
   </section>
+
+  <!-- ④ check / fix a customer's parcels -->
+  <section id="v-chk" class="hide">
+    <div class="card">
+      <label>ພິມຊື່ລູກຄ້າ · Type customer (ສ່ວນໃດກໍໄດ້ part is OK)</label>
+      <div class="row"><input id="findCust" list="custList" autocomplete="off" placeholder="e.g. 9219" onkeydown="if(event.key==='Enter')findRows()">
+        <button class="btn p" style="margin:0;flex:0 0 90px" onclick="findRows()">🔍</button></div>
+      <button class="btn s" onclick="openSheet()">📄 ເປີດ Sheet · Open this tab in Google Sheets</button>
+    </div>
+    <div id="editBox" class="card hide">
+      <b id="editTitle"></b>
+      <label>ເລກພັດສະດຸ Parcel</label><input id="eParcel">
+      <div class="row">
+        <div><label>kg</label><input id="eKg" type="number" inputmode="decimal" step="any"></div>
+        <div><label>m³</label><input id="eM3" type="number" inputmode="decimal" step="any"></div>
+      </div>
+      <label class="chk"><input id="eSpecial" type="checkbox"> m³ ພິເສດ Special</label>
+      <button class="btn p" onclick="saveEdit()">💾 ບັນທຶກ Save</button>
+      <div class="row">
+        <button class="btn d" onclick="delRow()">🗑 ລຶບ Delete</button>
+        <button class="btn s" onclick="openSheet(EDIT.row)">📄 ເບິ່ງໃນ Sheet</button>
+        <button class="btn s" onclick="$('editBox').classList.add('hide')">ຍົກເລີກ Cancel</button>
+      </div>
+    </div>
+    <div id="rowsBox"></div>
+  </section>
+
+  <!-- ⑤ how to use -->
+  <section id="v-help" class="hide">
+    <div class="card" style="font-size:15px;line-height:1.6">
+      <h3 style="margin-top:0">ວິທີໃຊ້ · How to use</h3>
+      <p><b>ຄັ້ງທຳອິດ · First time</b><br>ໃສ່ Web app link (…/exec) ແລະ ລະຫັດແອັບ. ປ່ຽນໄດ້ທີ່ ⚙ ເທິງຂວາ.<br>
+      <i>Paste the /exec link and the app key once. Change them with ⚙ at top right.</i></p>
+      <p><b>1 · Tab</b><br>ເລືອກ tab ຂອງມື້ນີ້ ຫຼື ສ້າງໃໝ່ (ເຊັ່ນ 1dec) — copy ຈາກ TEMPLATE ໃຫ້ອັດຕະໂນມັດ.<br>
+      <i>Pick today's tab, or make a new one. It copies TEMPLATE for you.</i></p>
+      <p><b>2 · ປ້ອນ Add</b><br>
+      ① ພິມຊື່ລູກຄ້າ ຄັ້ງດຽວ · Type the customer once<br>
+      ② ກົດ 📷 Scan ສ່ອງ barcode (ຫຼື ພິມເອົາ) · Scan the barcode (or type)<br>
+      ③ ໃສ່ kg ແລະ/ຫຼື m³. ຕິກ Special ຖ້າ m³ ລາຄາພິເສດ · Enter kg and/or m³; tick Special if needed<br>
+      ④ ກົດ + ເພີ່ມ → ເກັບໄວ້ໃນໂທລະສັບກ່ອນ · Add keeps it on the phone<br>
+      ⑤ ກົດ ⬆ ອັບໂຫຼດ → ສົ່ງທັງໝົດເຂົ້າ Sheet · Upload sends all to the sheet<br>
+      ລູກຄ້າຄົນໃໝ່: ປ່ຽນຊື່ ແລ້ວ scan ຕໍ່. ລຳດັບ # ເລີ່ມ 1 ໃໝ່ເອງ.<br>
+      <i>New customer: change the name and keep scanning. Numbering restarts by itself.</i><br>
+      ⚠ ອິນເຕີເນັດຫຼຸດ? ຂໍ້ມູນຍັງຢູ່ໃນໂທລະສັບ — ກົດອັບໂຫຼດອີກຄັ້ງ.<br>
+      <i>No internet? Nothing is lost; press Upload again later.</i><br>
+      ✕ ລຶບລາຍການ ທີ່ຍັງບໍ່ທັນອັບໂຫຼດ · ✕ removes an item not yet uploaded.</p>
+      <p><b>3 · ກວດ/ແກ້ Fix</b><br>ພິມຊື່ລູກຄ້າ → ເຫັນທຸກພັດສະດຸ ໃນ tab ນີ້. ກົດແຖວ ເພື່ອແກ້ ຫຼື ລຶບ. ລຶບແລ້ວ ແຖວລຸ່ມຈະເລື່ອນຂຶ້ນ ແລະ ລຳດັບ # ນັບໃໝ່ເອງ.<br>
+      <i>Type a customer to see all their parcels on this tab. Tap a row to fix or delete it. 📄 opens the sheet at that row.</i></p>
+      <p><b>4 · ສະຫຼຸບ Summary</b><br>ຍອດລວມ ແລະ ໃບຮັບເງິນ ຕໍ່ລູກຄ້າ. ຄິດທັງ kg ແລະ m³ — ເອົາອັນສູງກວ່າ.<br>
+      <i>Totals and the receipt per customer. Charge = the higher of kg price or m³ price.</i></p>
+      <p><b>ຢ່າ · Don't</b><br>ຢ່າພິມໃສ່ ລຳດັບ # ຫຼື ຖັນເງິນ ໃນ Sheet — ເປັນສູດ.<br>
+      <i>Never type into ລຳດັບ # or the money columns in the sheet — they are formulas.</i></p>
+      <p><b>ຕິດຕັ້ງ · Install</b><br>Chrome: ⋮ → Add to Home screen · Safari: ⬆ Share → Add to Home Screen.</p>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -118,9 +175,10 @@ function setup(){
 }
 
 function go(v){
-  ['pick','add','sum'].forEach(x => { $('v-'+x).classList.toggle('hide', x!==v); $('n-'+x).classList.toggle('on', x===v); });
-  if ((v==='add' || v==='sum') && !TAB) { say('ເລືອກ tab ກ່ອນ · Choose a tab first', false); return go('pick'); }
+  ['pick','add','chk','sum','help'].forEach(x => { $('v-'+x).classList.toggle('hide', x!==v); $('n-'+x).classList.toggle('on', x===v); });
+  if (['add','chk','sum'].includes(v) && !TAB) { say('ເລືອກ tab ກ່ອນ · Choose a tab first', false); return go('pick'); }
   if (v==='sum') loadSummary();
+  if (v==='chk' && !$('findCust').value && $('cust').value) $('findCust').value = $('cust').value;
 }
 
 async function loadTabs(){
@@ -212,6 +270,46 @@ async function loadSummary(){
       '<tr><th>TOTAL</th><th>'+fmt(t.parcels)+'</th><th>'+fmt(t.kg,2)+'</th><th>'+fmt(t.m3,3)+'</th><th>'+fmt(t.charge)+'</th></tr></table></div>'+
       '<div style="font-size:12px;color:#566">Rates: '+fmt(s.rates.kgKip)+' ₭/kg · min '+fmt(s.rates.minKip)+' ₭ · m³ '+fmt(s.rates.m3Regular)+'/'+fmt(s.rates.m3Special)+' RMB · 1 RMB = '+fmt(s.rates.rmbToKip)+' ₭</div>';
   } catch(e){ $('sumBox').innerHTML=''; say(e.message, false); }
+}
+
+/* check / fix */
+const SHEET_URL = 'https://docs.google.com/spreadsheets/d/1vXP2_GInYZnEdvm1NxuCZtWTsw9ZpGfzRTrblq9R5dA/edit';
+let GID = null, ROWS = [], EDIT = null;
+function openSheet(row){
+  const u = SHEET_URL + (GID !== null ? '#gid=' + GID + (row ? '&range=A' + row + ':F' + row : '') : '');
+  window.open(u, '_blank');
+}
+async function findRows(){
+  const q = $('findCust').value.trim();
+  $('editBox').classList.add('hide'); $('rowsBox').innerHTML = '⏳ ...';
+  try {
+    const r = await call('getCustomerRows', TAB, q); GID = r.gid; ROWS = r.rows;
+    if (!ROWS.length) { $('rowsBox').innerHTML = '<div class="card">ບໍ່ພົບ · Not found on tab '+esc(TAB)+'</div>'; return; }
+    const groups = {};
+    ROWS.forEach((x,i) => (groups[x.customer] = groups[x.customer] || []).push(i));
+    $('rowsBox').innerHTML = Object.keys(groups).map(c => {
+      const idx = groups[c], kg = idx.reduce((s,i)=>s+(Number(ROWS[i].kg)||0),0), m3 = idx.reduce((s,i)=>s+(Number(ROWS[i].m3)||0),0);
+      return '<div class="card"><b>'+esc(c)+'</b> <span style="color:#566;font-size:13px">· '+idx.length+' ແຖວ · '+fmt(kg,2)+' kg · '+fmt(m3,3)+' m³</span>'+
+        idx.map(i => { const x = ROWS[i]; return '<div class="q" onclick="editRow('+i+')" style="cursor:pointer"><div><b>#'+esc(x.no||'–')+' · '+esc(x.parcel||'—')+'</b>'+
+          (x.kg?esc(x.kg)+' kg ':'')+(x.m3?esc(x.m3)+' m³ ':'')+(x.special?'(Special)':'')+' <span style="color:#899">row '+x.row+'</span></div><button style="background:#e6eef0;color:#0d5c63">✏</button></div>'; }).join('')+'</div>';
+    }).join('');
+  } catch(e){ $('rowsBox').innerHTML=''; say(e.message, false); }
+}
+function editRow(i){
+  EDIT = ROWS[i];
+  $('editTitle').textContent = '✏ '+EDIT.customer+' · #'+(EDIT.no||'–')+' · row '+EDIT.row;
+  $('eParcel').value = EDIT.parcel; $('eKg').value = String(EDIT.kg).replace(/,/g,''); $('eM3').value = String(EDIT.m3).replace(/,/g,''); $('eSpecial').checked = EDIT.special;
+  $('editBox').classList.remove('hide'); window.scrollTo({top:0,behavior:'smooth'});
+}
+async function saveEdit(){
+  try { await call('updateRow', TAB, EDIT.row, EDIT.parcel, {parcel:$('eParcel').value, kg:$('eKg').value, m3:$('eM3').value, special:$('eSpecial').checked});
+        say('✓ ແກ້ row '+EDIT.row+' ແລ້ວ · Saved'); findRows(); }
+  catch(e){ say(e.message, false); }
+}
+async function delRow(){
+  if (!confirm('ລຶບ '+(EDIT.parcel||'row '+EDIT.row)+' ແທ້ບໍ? · Delete this parcel?')) return;
+  try { await call('deleteRow', TAB, EDIT.row, EDIT.parcel); say('🗑 ລຶບແລ້ວ · Deleted'); findRows(); }
+  catch(e){ say(e.message, false); }
 }
 
 /* start */
