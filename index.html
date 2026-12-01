@@ -26,7 +26,7 @@
   table{width:100%;border-collapse:collapse;font-size:13px} th,td{padding:6px 4px;border-bottom:1px solid #eee;text-align:right} th:first-child,td:first-child{text-align:left}
   .bar{height:8px;background:#0d5c63;border-radius:4px}
   #reader{width:100%} .hide{display:none} .msg{padding:10px;border-radius:8px;margin-bottom:10px;font-size:14px}
-  .ok{background:#e3f6ea;color:#18794e} .err{background:#fde8e8;color:#b42318} .badge{background:#e8890c;color:#fff;border-radius:10px;padding:1px 8px;font-size:13px}
+  .ok{background:#e3f6ea;color:#18794e} .err{background:#fde8e8;color:#b42318} #alarm button{display:block;width:100%;margin-top:10px;padding:10px;border:0;border-radius:8px;font-size:17px;font-weight:700;color:#d92d20;background:#fff} .badge{background:#e8890c;color:#fff;border-radius:10px;padding:1px 8px;font-size:13px}
 </style>
 </head>
 <body>
@@ -40,6 +40,7 @@
 </nav>
 <main>
   <div id="msg"></div>
+  <div id="alarm" class="hide" style="position:sticky;top:50px;z-index:9;background:#d92d20;color:#fff;font-weight:700;font-size:20px;text-align:center;padding:16px;border-radius:12px;margin-bottom:10px"></div>
 
   <!-- ① choose tab -->
   <section id="v-pick">
@@ -98,6 +99,7 @@
       <div class="row"><input id="findCust" list="custList" autocomplete="off" placeholder="e.g. 9219" onkeydown="if(event.key==='Enter')findRows()">
         <button class="btn p" style="margin:0;flex:0 0 90px" onclick="findRows()">🔍</button></div>
       <button class="btn s" onclick="openSheet()">📄 ເປີດ Sheet · Open this tab in Google Sheets</button>
+      <button class="btn s" onclick="tidy()">🧹 ຈັດລຽງ · Group customers together</button>
     </div>
     <div id="editBox" class="card hide">
       <b id="editTitle"></b>
@@ -196,8 +198,30 @@ async function makeTab(){
   try { await call('createTab', n); $('newTab').value=''; TAB=n; await loadTabs(); useTab(); say('ສ້າງ tab '+n+' ແລ້ວ ✓'); }
   catch(e){ say(e.message, false); }
 }
+let SHEETP = {};   // parcel → customer, for everything already on this tab
 async function loadCustomers(){
   try { const c = await call('getCustomers', TAB); $('custList').innerHTML = c.map(x=>'<option value="'+esc(x)+'">').join(''); } catch(e){}
+  try { const p = await call('getParcels', TAB); SHEETP = {}; p.forEach(x => SHEETP[x.parcel] = x.customer); } catch(e){}
+}
+/* duplicate alarm: returns true if the parcel is already on the sheet or waiting on the phone */
+function isDup(parcel){
+  parcel = String(parcel||'').trim(); if (!parcel) return false;
+  let where = '';
+  if (SHEETP[parcel] !== undefined) where = 'ຢູ່ໃນ Sheet ແລ້ວ · already on sheet — ລູກຄ້າ ' + SHEETP[parcel];
+  else { const q = getQ().find(x => x.parcel === parcel); if (q) where = 'ຢູ່ໃນລາຍການລໍຖ້າ · already waiting to upload — ລູກຄ້າ ' + q.customer; }
+  if (!where) { clearAlarm(); return false; }
+  $('alarm').innerHTML = '⛔ ສະແກນຊ້ຳ! DUPLICATE<br><span style="font-size:16px">' + esc(parcel) + '</span><br><span style="font-size:14px;font-weight:400">' + esc(where) + '</span>' +
+    '<button onclick="clearAlarm();$(\'parcel\').value=\'\';$(\'parcel\').focus()">OK</button>';
+  $('alarm').classList.remove('hide'); $('parcel').style.cssText = 'border:3px solid #d92d20;background:#fde8e8';
+  if (navigator.vibrate) navigator.vibrate([300,100,300,100,300]);
+  try { const a = new (window.AudioContext||window.webkitAudioContext)(), o = a.createOscillator(); o.frequency.value = 330; o.connect(a.destination); o.start(); o.stop(a.currentTime + .5); } catch(e){}
+  return true;
+}
+function clearAlarm(){ $('alarm').classList.add('hide'); $('parcel').style.cssText = ''; }
+async function tidy(){
+  if (!confirm('ຈັດລຽງ tab '+TAB+' ໃຫ້ລູກຄ້າດຽວກັນຢູ່ນຳກັນ? · Group each customer\'s parcels together?')) return;
+  try { const r = await call('tidyTab', TAB); say('✓ ຈັດລຽງແລ້ວ · Grouped '+r.rows+' rows'); loadCustomers(); if ($('findCust').value) findRows(); }
+  catch(e){ say(e.message, false); }
 }
 
 function addItem(){
@@ -205,7 +229,7 @@ function addItem(){
   if (!it.parcel && !it.kg && !it.m3) return say('ໃສ່ Parcel, kg ຫຼື m³ · Enter parcel, kg or m³', false);
   if (!it.customer && !getQ().length) return say('ໃສ່ຊື່ລູກຄ້າ · Enter customer', false);
   const q = getQ();
-  if (it.parcel && q.some(x => x.parcel === it.parcel)) return say('Parcel ນີ້ຊ້ຳແລ້ວ · Duplicate parcel', false);
+  if (isDup(it.parcel)) return;
   if (!it.customer && q.length) it.customer = q[q.length-1].customer;   // same customer as last one
   q.push(it); setQ(q);
   ['parcel','kg','m3'].forEach(i => $(i).value=''); $('special').checked=false; $('parcel').focus();
@@ -225,14 +249,16 @@ async function upload(){
   $('upBtn').disabled = true; $('upBtn').textContent = '⏳ ...';
   try {
     const r = await call('uploadRows', TAB, q);
-    setQ([]); say('✓ ອັບໂຫຼດ '+r.added+' ແຖວ (row '+r.fromRow+'–'+r.toRow+')'); loadCustomers();
+    setQ([]); loadCustomers();
+    if (r.skipped && r.skipped.length) say('✓ ອັບໂຫຼດ '+r.added+' · ⛔ ຂ້າມ '+r.skipped.length+' ຊ້ຳ (duplicate skipped): '+r.skipped.map(s=>s.parcel).join(', '), false);
+    else say('✓ ອັບໂຫຼດ '+r.added+' ແຖວ — ຢູ່ກັບລູກຄ້າດຽວກັນ · added under each customer');
   } catch(e){ say('ອັບໂຫຼດບໍ່ສຳເລັດ — ຂໍ້ມູນຍັງຢູ່ໃນໂທລະສັບ. '+e.message, false); }
   $('upBtn').disabled = false; $('upBtn').textContent = '⬆ ອັບໂຫຼດ Upload to sheet';
 }
 function saveLive(){ localStorage.setItem('mry_live', $('live').checked ? '1' : ''); }
 
 /* barcode */
-function gotCode(t){ $('parcel').value = t; stopScan(); if (navigator.vibrate) navigator.vibrate(100); $('kg').focus(); }
+function gotCode(t){ $('parcel').value = t; stopScan(); if (isDup(t)) return; if (navigator.vibrate) navigator.vibrate(100); $('kg').focus(); }
 async function startScan(){
   $('scanBox').classList.remove('hide');
   try {
@@ -303,12 +329,12 @@ function editRow(i){
 }
 async function saveEdit(){
   try { await call('updateRow', TAB, EDIT.row, EDIT.parcel, {parcel:$('eParcel').value, kg:$('eKg').value, m3:$('eM3').value, special:$('eSpecial').checked});
-        say('✓ ແກ້ row '+EDIT.row+' ແລ້ວ · Saved'); findRows(); }
+        say('✓ ແກ້ row '+EDIT.row+' ແລ້ວ · Saved'); findRows(); loadCustomers(); }
   catch(e){ say(e.message, false); }
 }
 async function delRow(){
   if (!confirm('ລຶບ '+(EDIT.parcel||'row '+EDIT.row)+' ແທ້ບໍ? · Delete this parcel?')) return;
-  try { await call('deleteRow', TAB, EDIT.row, EDIT.parcel); say('🗑 ລຶບແລ້ວ · Deleted'); findRows(); }
+  try { await call('deleteRow', TAB, EDIT.row, EDIT.parcel); say('🗑 ລຶບແລ້ວ · Deleted'); findRows(); loadCustomers(); }
   catch(e){ say(e.message, false); }
 }
 
