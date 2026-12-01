@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:"Noto Sans Lao","Phetsarath OT",system-ui,sans-serif;background:#f3f5f8;color:#1c2430}
+  header{background:#0d5c63;color:#fff;padding:12px 14px;position:sticky;top:0;z-index:5}
+  header h1{margin:0;font-size:18px} header small{opacity:.85}
+  nav{display:flex;background:#fff;border-bottom:1px solid #dde}
+  nav button{flex:1;padding:12px 4px;border:0;background:none;font-size:15px;color:#566}
+  nav button.on{color:#0d5c63;border-bottom:3px solid #0d5c63;font-weight:700}
+  main{padding:12px} .card{background:#fff;border-radius:12px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
+  label{display:block;font-size:13px;color:#566;margin:8px 0 4px}
+  input,select{width:100%;padding:12px;font-size:17px;border:1px solid #ccd;border-radius:8px}
+  .row{display:flex;gap:8px} .row>*{flex:1}
+  .btn{display:block;width:100%;padding:14px;font-size:17px;border:0;border-radius:10px;margin-top:10px;font-weight:700}
+  .p{background:#0d5c63;color:#fff} .s{background:#e6eef0;color:#0d5c63} .w{background:#e8890c;color:#fff} .d{background:#fde8e8;color:#b42318}
+  .chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:15px} .chk input{width:22px;height:22px}
+  .q{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #eee;font-size:14px}
+  .q b{display:block} .q button{border:0;background:#fde8e8;color:#b42318;border-radius:6px;padding:6px 10px}
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px} .kpi{background:#fff;border-radius:12px;padding:12px;box-shadow:0 1px 3px #0001}
+  .kpi span{font-size:12px;color:#566} .kpi b{display:block;font-size:22px;margin-top:4px}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{padding:6px 4px;border-bottom:1px solid #eee;text-align:right} th:first-child,td:first-child{text-align:left}
+  .bar{height:8px;background:#0d5c63;border-radius:4px}
+  #reader{width:100%} .hide{display:none} .msg{padding:10px;border-radius:8px;margin-bottom:10px;font-size:14px}
+  .ok{background:#e3f6ea;color:#18794e} .err{background:#fde8e8;color:#b42318} .badge{background:#e8890c;color:#fff;border-radius:10px;padding:1px 8px;font-size:13px}
+</style>
+</head>
+<body>
+<header><h1>MRY-LOG <small>(DEV)</small> <a href="#" onclick="setup();loadTabs();return false" style="color:#fff;float:right;font-size:14px">⚙</a></h1><small id="tabLabel">ຍັງບໍ່ໄດ້ເລືອກ tab</small></header>
+<nav>
+  <button id="n-pick" class="on" onclick="go('pick')">① Tab</button>
+  <button id="n-add" onclick="go('add')">② ປ້ອນ Add <span id="qCount" class="badge hide">0</span></button>
+  <button id="n-sum" onclick="go('sum')">③ ສະຫຼຸບ Summary</button>
+</nav>
+<main>
+  <div id="msg"></div>
+
+  <!-- ① choose tab -->
+  <section id="v-pick">
+    <div class="card">
+      <label>ເລືອກ tab ຂອງມື້ນີ້ · Choose the day's tab</label>
+      <select id="tabSel"></select>
+      <button class="btn p" onclick="useTab()">ໃຊ້ tab ນີ້ · Use this tab</button>
+    </div>
+    <div class="card">
+      <label>ຫຼື ສ້າງ tab ໃໝ່ (copy ຈາກ TEMPLATE) · Or make a new tab</label>
+      <input id="newTab" placeholder="e.g. 1dec">
+      <button class="btn s" onclick="makeTab()">+ ສ້າງ tab ໃໝ່ · New tab</button>
+    </div>
+  </section>
+
+  <!-- ② add parcels -->
+  <section id="v-add" class="hide">
+    <div class="card">
+      <label>ຊື່ລູກຄ້າ Customer</label>
+      <input id="cust" list="custList" autocomplete="off" placeholder="e.g. 92198390"><datalist id="custList"></datalist>
+      <label>ເລກພັດສະດຸ Parcel</label>
+      <div class="row"><input id="parcel" placeholder="scan or type"><button class="btn s" style="margin:0;flex:0 0 90px" onclick="startScan()">📷 Scan</button></div>
+      <div id="scanBox" class="hide" style="margin-top:8px">
+        <div id="reader"></div>
+        <div class="row">
+          <button class="btn d" onclick="stopScan()">ປິດ Close</button>
+          <button class="btn s" onclick="document.getElementById('photo').click()">🖼 ຖ່າຍຮູບ Photo</button>
+        </div>
+        <input id="photo" type="file" accept="image/*" capture="environment" class="hide" onchange="scanPhoto(this)">
+      </div>
+      <div class="row">
+        <div><label>kg</label><input id="kg" type="number" inputmode="decimal" step="any"></div>
+        <div><label>m³</label><input id="m3" type="number" inputmode="decimal" step="any"></div>
+      </div>
+      <label class="chk"><input id="special" type="checkbox"> m³ ພິເສດ Special (1,150 RMB)</label>
+      <button class="btn p" onclick="addItem()">+ ເພີ່ມ Add (ເກັບໄວ້ໃນໂທລະສັບ)</button>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between"><b>ລໍຖ້າອັບໂຫຼດ Waiting</b><span id="qInfo"></span></div>
+      <div id="queue"></div>
+      <label class="chk"><input id="live" type="checkbox" onchange="saveLive()"> ສົ່ງທັນທີ Live mode (send each one now)</label>
+      <button class="btn w" id="upBtn" onclick="upload()">⬆ ອັບໂຫຼດ Upload to sheet</button>
+    </div>
+  </section>
+
+  <!-- ③ summary / dashboard -->
+  <section id="v-sum" class="hide">
+    <button class="btn s" style="margin-top:0" onclick="loadSummary()">↻ ໂຫຼດໃໝ່ Refresh</button>
+    <div id="sumBox" style="margin-top:12px"></div>
+  </section>
+</main>
+
+<script>
+let TAB = localStorage.getItem('mry_tab') || '';
+let scanner = null;
+const $ = id => document.getElementById(id);
+const fmt = (n, d=0) => (Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const qKey = () => 'mry_q_' + TAB;
+const getQ = () => JSON.parse(localStorage.getItem(qKey()) || '[]');
+const setQ = q => { localStorage.setItem(qKey(), JSON.stringify(q)); drawQ(); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function say(t, ok=true){ $('msg').innerHTML = '<div class="msg '+(ok?'ok':'err')+'">'+esc(t)+'</div>'; setTimeout(()=>$('msg').innerHTML='', 5000); }
+/* Talks to the Apps Script /exec link. text/plain avoids a CORS pre-check that Apps Script can't answer. */
+async function call(fn, ...args){
+  let url = localStorage.getItem('mry_api'), key = localStorage.getItem('mry_key');
+  if (!url || !key) { setup(); url = localStorage.getItem('mry_api'); key = localStorage.getItem('mry_key'); }
+  const r = await fetch(url, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({key, fn, args}) });
+  const j = await r.json();
+  if (!j.ok) { if (/key/i.test(j.error)) localStorage.removeItem('mry_key'); throw new Error(j.error); }
+  return j.data;
+}
+function setup(){
+  const u = prompt('ວາງ Web app link (…/exec) · Paste the web app link', localStorage.getItem('mry_api') || '');
+  if (u) localStorage.setItem('mry_api', u.trim());
+  const k = prompt('ລະຫັດແອັບ · App key');
+  if (k) localStorage.setItem('mry_key', k.trim());
+}
+
+function go(v){
+  ['pick','add','sum'].forEach(x => { $('v-'+x).classList.toggle('hide', x!==v); $('n-'+x).classList.toggle('on', x===v); });
+  if ((v==='add' || v==='sum') && !TAB) { say('ເລືອກ tab ກ່ອນ · Choose a tab first', false); return go('pick'); }
+  if (v==='sum') loadSummary();
+}
+
+async function loadTabs(){
+  try {
+    const tabs = await call('listTabs');
+    $('tabSel').innerHTML = tabs.map(t => '<option'+(t===TAB?' selected':'')+'>'+esc(t)+'</option>').join('');
+  } catch(e){ say('ໂຫຼດ tab ບໍ່ໄດ້: '+e.message, false); }
+}
+async function useTab(){
+  TAB = $('tabSel').value; localStorage.setItem('mry_tab', TAB);
+  $('tabLabel').textContent = 'Tab: ' + TAB; drawQ(); loadCustomers(); go('add');
+}
+async function makeTab(){
+  const n = $('newTab').value.trim(); if(!n) return say('ໃສ່ຊື່ tab · Type a tab name', false);
+  try { await call('createTab', n); $('newTab').value=''; TAB=n; await loadTabs(); useTab(); say('ສ້າງ tab '+n+' ແລ້ວ ✓'); }
+  catch(e){ say(e.message, false); }
+}
+async function loadCustomers(){
+  try { const c = await call('getCustomers', TAB); $('custList').innerHTML = c.map(x=>'<option value="'+esc(x)+'">').join(''); } catch(e){}
+}
+
+function addItem(){
+  const it = { customer:$('cust').value.trim(), parcel:$('parcel').value.trim(), kg:$('kg').value, m3:$('m3').value, special:$('special').checked };
+  if (!it.parcel && !it.kg && !it.m3) return say('ໃສ່ Parcel, kg ຫຼື m³ · Enter parcel, kg or m³', false);
+  if (!it.customer && !getQ().length) return say('ໃສ່ຊື່ລູກຄ້າ · Enter customer', false);
+  const q = getQ();
+  if (it.parcel && q.some(x => x.parcel === it.parcel)) return say('Parcel ນີ້ຊ້ຳແລ້ວ · Duplicate parcel', false);
+  if (!it.customer && q.length) it.customer = q[q.length-1].customer;   // same customer as last one
+  q.push(it); setQ(q);
+  ['parcel','kg','m3'].forEach(i => $(i).value=''); $('special').checked=false; $('parcel').focus();
+  if ($('live').checked) upload();
+}
+function delItem(i){ const q=getQ(); q.splice(i,1); setQ(q); }
+function drawQ(){
+  const q = getQ();
+  $('qCount').textContent = q.length; $('qCount').classList.toggle('hide', !q.length);
+  $('qInfo').textContent = q.length + ' ລາຍການ';
+  $('queue').innerHTML = q.length ? q.map((x,i)=>'<div class="q"><div><b>'+esc(x.customer)+' · '+esc(x.parcel||'—')+'</b>'+
+    (x.kg?fmt(x.kg,2)+' kg ':'')+(x.m3?fmt(x.m3,3)+' m³ ':'')+(x.special?'(Special)':'')+'</div><button onclick="delItem('+i+')">✕</button></div>').reverse().join('')
+    : '<div style="color:#899;padding:8px 0">ບໍ່ມີ · Empty</div>';
+}
+async function upload(){
+  const q = getQ(); if(!q.length) return say('ບໍ່ມີຫຍັງຈະອັບໂຫຼດ · Nothing to upload', false);
+  $('upBtn').disabled = true; $('upBtn').textContent = '⏳ ...';
+  try {
+    const r = await call('uploadRows', TAB, q);
+    setQ([]); say('✓ ອັບໂຫຼດ '+r.added+' ແຖວ (row '+r.fromRow+'–'+r.toRow+')'); loadCustomers();
+  } catch(e){ say('ອັບໂຫຼດບໍ່ສຳເລັດ — ຂໍ້ມູນຍັງຢູ່ໃນໂທລະສັບ. '+e.message, false); }
+  $('upBtn').disabled = false; $('upBtn').textContent = '⬆ ອັບໂຫຼດ Upload to sheet';
+}
+function saveLive(){ localStorage.setItem('mry_live', $('live').checked ? '1' : ''); }
+
+/* barcode */
+function gotCode(t){ $('parcel').value = t; stopScan(); if (navigator.vibrate) navigator.vibrate(100); $('kg').focus(); }
+async function startScan(){
+  $('scanBox').classList.remove('hide');
+  try {
+    scanner = new Html5Qrcode('reader');
+    await scanner.start({facingMode:'environment'}, {fps:10, qrbox:{width:260,height:120}}, gotCode, ()=>{});
+  } catch(e){ say('ເປີດກ້ອງບໍ່ໄດ້ — ກົດ 🖼 Photo ແທນ · Camera blocked, use Photo', false); }
+}
+async function stopScan(){ try { if(scanner){ await scanner.stop(); scanner.clear(); } } catch(e){} scanner=null; $('scanBox').classList.add('hide'); }
+async function scanPhoto(inp){
+  if(!inp.files[0]) return;
+  try { const s = scanner || new Html5Qrcode('reader'); const t = await s.scanFile(inp.files[0], false); gotCode(t); }
+  catch(e){ say('ອ່ານ barcode ໃນຮູບບໍ່ໄດ້ — ພິມເອົາ · Could not read, type it', false); }
+  inp.value='';
+}
+
+/* summary + dashboard */
+async function loadSummary(){
+  $('sumBox').innerHTML = '⏳ ...';
+  try {
+    const s = await call('getSummary', TAB), t = s.totals;
+    const max = Math.max(1, ...s.customers.map(c=>c.charge));
+    $('sumBox').innerHTML =
+      '<div class="kpis">'+
+        '<div class="kpi"><span>ພັດສະດຸ Parcels</span><b>'+fmt(t.parcels)+'</b></div>'+
+        '<div class="kpi"><span>ລູກຄ້າ Customers</span><b>'+s.customers.length+'</b></div>'+
+        '<div class="kpi"><span>kg</span><b>'+fmt(t.kg,2)+'</b></div>'+
+        '<div class="kpi"><span>m³</span><b>'+fmt(t.m3,3)+'</b></div>'+
+        '<div class="kpi"><span>ເງິນ kg (₭)</span><b>'+fmt(t.kgKip)+'</b></div>'+
+        '<div class="kpi"><span>ເງິນ m³ (RMB)</span><b>'+fmt(t.m3Rmb,2)+'</b></div>'+
+      '</div>'+
+      '<div class="card" style="margin-top:12px"><b>ຮັບເງິນ ຕໍ່ລູກຄ້າ · Receipt per customer</b>'+
+      '<div style="font-size:12px;color:#566;margin:4px 0 8px">ຄິດໄລ່ທັງ kg ແລະ m³ → ເອົາອັນທີ່ສູງກວ່າ · Charge = higher of kg or m³ (₭)</div>'+
+      '<table><tr><th>Customer</th><th>#</th><th>kg</th><th>m³</th><th>Charge ₭</th></tr>'+
+      s.customers.map(c=>'<tr><td>'+esc(c.customer)+'<div class="bar" style="width:'+(c.charge/max*100)+'%"></div></td><td>'+c.parcels+'</td><td>'+fmt(c.kg,2)+'</td><td>'+fmt(c.m3,3)+'</td><td><b>'+fmt(c.charge)+'</b></td></tr>').join('')+
+      '<tr><th>TOTAL</th><th>'+fmt(t.parcels)+'</th><th>'+fmt(t.kg,2)+'</th><th>'+fmt(t.m3,3)+'</th><th>'+fmt(t.charge)+'</th></tr></table></div>'+
+      '<div style="font-size:12px;color:#566">Rates: '+fmt(s.rates.kgKip)+' ₭/kg · min '+fmt(s.rates.minKip)+' ₭ · m³ '+fmt(s.rates.m3Regular)+'/'+fmt(s.rates.m3Special)+' RMB · 1 RMB = '+fmt(s.rates.rmbToKip)+' ₭</div>';
+  } catch(e){ $('sumBox').innerHTML=''; say(e.message, false); }
+}
+
+/* start */
+$('live').checked = !!localStorage.getItem('mry_live');
+if (TAB) { $('tabLabel').textContent = 'Tab: ' + TAB; drawQ(); loadCustomers(); }
+loadTabs();
+</script>
+</body>
+</html>
