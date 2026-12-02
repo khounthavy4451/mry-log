@@ -60,7 +60,7 @@
   <section id="v-add" class="hide">
     <div class="card">
       <label>ຊື່ລູກຄ້າ Customer</label>
-      <input id="cust" list="custList" autocomplete="off" placeholder="e.g. 92198390"><datalist id="custList"></datalist>
+      <input id="cust" list="custList" autocomplete="off" oninput="drawBatch()" placeholder="e.g. 92198390"><datalist id="custList"></datalist>
       <label>ເລກພັດສະດຸ Parcel</label>
       <div class="row"><input id="parcel" placeholder="scan or type"><button class="btn s" style="margin:0;flex:0 0 90px" onclick="startScan()">📷 Scan</button></div>
       <div id="scanBox" class="hide" style="margin-top:8px">
@@ -77,6 +77,18 @@
       </div>
       <label class="chk"><input id="special" type="checkbox"> m³ ພິເສດ Special (1,150 RMB)</label>
       <button class="btn p" onclick="addItem()">+ ເພີ່ມ Add (ເກັບໄວ້ໃນໂທລະສັບ)</button>
+      <label class="chk" style="background:#fff4e5;padding:10px;border-radius:8px"><input id="batch" type="checkbox" onchange="saveBatch()">
+        <span>⚡ <b>ສະແກນເປັນຊຸດ Batch scan</b><br><small>ກ້ອງເປີດຄ້າງ, scan ແລ້ວເພີ່ມເອງ, ບໍ່ຕ້ອງໃສ່ນ້ຳໜັກ · Camera stays on, each scan is added by itself, no weight</small></span></label>
+    </div>
+    <div id="batchCard" class="card hide" style="border:2px solid #e8890c">
+      <b>⚖ ນ້ຳໜັກລວມ ຂອງຊຸດ · Batch weight</b>
+      <div id="batchInfo" style="font-size:13px;color:#566;margin-top:4px"></div>
+      <div class="row">
+        <div><label>kg ລວມ total</label><input id="bKg" type="number" inputmode="decimal" step="any"></div>
+        <div><label>m³ ລວມ total</label><input id="bM3" type="number" inputmode="decimal" step="any"></div>
+      </div>
+      <label class="chk"><input id="bSpecial" type="checkbox"> m³ ພິເສດ Special</label>
+      <button class="btn w" onclick="putBatchWeight()">⚖ ໃສ່ນ້ຳໜັກ ໃສ່ພັດສະດຸສຸດທ້າຍ · Put on last parcel</button>
     </div>
     <div class="card">
       <div style="display:flex;justify-content:space-between"><b>ລໍຖ້າອັບໂຫຼດ Waiting</b><span id="qInfo"></span></div>
@@ -138,6 +150,8 @@
       ⚠ ອິນເຕີເນັດຫຼຸດ? ຂໍ້ມູນຍັງຢູ່ໃນໂທລະສັບ — ກົດອັບໂຫຼດອີກຄັ້ງ.<br>
       <i>No internet? Nothing is lost; press Upload again later.</i><br>
       ✕ ລຶບລາຍການ ທີ່ຍັງບໍ່ທັນອັບໂຫຼດ · ✕ removes an item not yet uploaded.</p>
+      <p><b>⚡ ສະແກນເປັນຊຸດ Batch scan</b><br>ເປີດ ⚡ → ໃສ່ຊື່ລູກຄ້າ → ກົດ 📷 Scan → ສ່ອງທີລະອັນ (ບໍ່ຕ້ອງກົດ Add). ສຸດທ້າຍ ຊັ່ງລວມ ແລ້ວໃສ່ kg/m³ ໃນກ່ອງ ⚖ → ນ້ຳໜັກ ໄປຢູ່ພັດສະດຸສຸດທ້າຍ. ລູກຄ້າຄົນໃໝ່: ປ່ຽນຊື່ ແລ້ວ scan ຕໍ່.<br>
+      <i>Turn on ⚡, type the customer, press Scan and scan one by one (no Add button). Weigh the whole batch, type it in the ⚖ box: it goes on the last parcel. Next customer: change the name and keep scanning.</i></p>
       <p><b>3 · ກວດ/ແກ້ Fix</b><br>ພິມຊື່ລູກຄ້າ → ເຫັນທຸກພັດສະດຸ ໃນ tab ນີ້. ກົດແຖວ ເພື່ອແກ້ ຫຼື ລຶບ. ລຶບແລ້ວ ແຖວລຸ່ມຈະເລື່ອນຂຶ້ນ ແລະ ລຳດັບ # ນັບໃໝ່ເອງ.<br>
       <i>Type a customer to see all their parcels on this tab. Tap a row to fix or delete it. 📄 opens the sheet at that row.</i></p>
       <p><b>4 · ສະຫຼຸບ Summary</b><br>ຍອດລວມ ແລະ ໃບຮັບເງິນ ຕໍ່ລູກຄ້າ. ຄິດທັງ kg ແລະ m³ — ເອົາອັນສູງກວ່າ.<br>
@@ -156,7 +170,7 @@ const $ = id => document.getElementById(id);
 const fmt = (n, d=0) => (Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const qKey = () => 'mryP_q_' + TAB;
 const getQ = () => JSON.parse(localStorage.getItem(qKey()) || '[]');
-const setQ = q => { localStorage.setItem(qKey(), JSON.stringify(q)); drawQ(); };
+const setQ = q => { localStorage.setItem(qKey(), JSON.stringify(q)); drawQ(); drawBatch(); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 function say(t, ok=true){ $('msg').innerHTML = '<div class="msg '+(ok?'ok':'err')+'">'+esc(t)+'</div>'; setTimeout(()=>$('msg').innerHTML='', 5000); }
@@ -246,6 +260,8 @@ function drawQ(){
 }
 async function upload(){
   const q = getQ(); if(!q.length) return say('ບໍ່ມີຫຍັງຈະອັບໂຫຼດ · Nothing to upload', false);
+  const noW = [...new Set(q.map(x=>x.customer))].filter(c => !q.some(x => x.customer===c && (x.kg || x.m3)));
+  if (noW.length && !confirm('⚠ ຍັງບໍ່ມີນ້ຳໜັກ (no weight yet): ' + noW.join(', ') + '\nອັບໂຫຼດເລີຍບໍ? · Upload anyway?')) return;
   $('upBtn').disabled = true; $('upBtn').textContent = '⏳ ...';
   try {
     const r = await call('uploadRows', TAB, q);
@@ -258,7 +274,42 @@ async function upload(){
 function saveLive(){ localStorage.setItem('mryP_live', $('live').checked ? '1' : ''); }
 
 /* barcode */
-function gotCode(t){ $('parcel').value = t; stopScan(); if (isDup(t)) return; if (navigator.vibrate) navigator.vibrate(100); $('kg').focus(); }
+let lastCode = '', lastTime = 0;
+function gotCode(t){
+  t = String(t).trim();
+  if (!$('batch').checked) { $('parcel').value = t; stopScan(); if (isDup(t)) return; if (navigator.vibrate) navigator.vibrate(100); $('kg').focus(); return; }
+  // batch mode: camera stays open; the same barcode seen again within 3 s is the camera re-reading it, not a new scan
+  const now = Date.now();
+  if (t === lastCode && now - lastTime < 3000) return;
+  lastCode = t; lastTime = now;
+  const cust = $('cust').value.trim();
+  if (!cust) { say('ໃສ່ຊື່ລູກຄ້າກ່ອນ · Type the customer first', false); return; }
+  if (isDup(t)) return;
+  const q = getQ(); q.push({ customer:cust, parcel:t, kg:'', m3:'', special:false }); setQ(q);
+  if (navigator.vibrate) navigator.vibrate(80);
+  say('✓ ' + t + ' — ' + cust);
+}
+/* batch helpers */
+function saveBatch(){ localStorage.setItem('mryP_batch', $('batch').checked ? '1' : ''); drawBatch(); }
+function drawBatch(){
+  const on = $('batch').checked; $('batchCard').classList.toggle('hide', !on);
+  if (!on) return;
+  const cust = $('cust').value.trim() || (getQ().slice(-1)[0] || {}).customer || '';
+  const mine = getQ().filter(x => x.customer === cust);
+  $('batchInfo').innerHTML = cust ? 'ລູກຄ້າ <b>'+esc(cust)+'</b> · '+mine.length+' ພັດສະດຸ ລໍຖ້າ (waiting). ນ້ຳໜັກ ຈະໃສ່ໃສ່ອັນສຸດທ້າຍ: <b>'+esc((mine.slice(-1)[0]||{}).parcel||'—')+'</b>'
+                                  : 'ໃສ່ຊື່ລູກຄ້າ ແລ້ວ scan · Type a customer, then scan';
+}
+function putBatchWeight(){
+  const cust = $('cust').value.trim() || (getQ().slice(-1)[0] || {}).customer || '';
+  const q = getQ(); let i = -1;
+  for (let k = q.length - 1; k >= 0; k--) if (q[k].customer === cust) { i = k; break; }
+  if (i < 0) return say('ບໍ່ມີພັດສະດຸຂອງ '+cust+' ລໍຖ້າ · No waiting parcels for this customer', false);
+  if (!$('bKg').value && !$('bM3').value) return say('ໃສ່ kg ຫຼື m³ · Enter kg or m³', false);
+  q.forEach(x => { if (x.customer === cust) { x.kg = ''; x.m3 = ''; x.special = false; } });   // weight only once per batch
+  q[i].kg = $('bKg').value; q[i].m3 = $('bM3').value; q[i].special = $('bSpecial').checked; setQ(q);
+  ['bKg','bM3'].forEach(x => $(x).value=''); $('bSpecial').checked = false;
+  say('⚖ ໃສ່ແລ້ວ ໃສ່ ' + q[i].parcel + ' · Weight put on the last parcel');
+}
 async function startScan(){
   $('scanBox').classList.remove('hide');
   try {
@@ -340,6 +391,7 @@ async function delRow(){
 
 /* start */
 $('live').checked = !!localStorage.getItem('mryP_live');
+$('batch').checked = !!localStorage.getItem('mryP_batch'); drawBatch();
 if (TAB) { $('tabLabel').textContent = 'Tab: ' + TAB; drawQ(); loadCustomers(); }
 loadTabs();
 </script>
